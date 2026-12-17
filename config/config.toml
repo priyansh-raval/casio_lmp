@@ -1,0 +1,91 @@
+# =============================================================================
+# CAISO Day-Ahead hourly LMP + load collector: project configuration
+# Relative paths are resolved against the repository root (the folder above config/).
+# =============================================================================
+
+[project]
+data_dir = "data"          # raw downloads, long-format data, outputs, state and logs live under here
+start_year = 2016          # first operating year to collect (inclusive)
+end_year = 2025            # last operating year to collect (inclusive)
+
+[collection]
+# Where historical Day-Ahead LMPs come from:
+#   "s3"    -> CAISO Historical OASIS Data Downloader (requester-pays S3; needs AWS credentials). Full 2016+ history.
+#   "oasis" -> live OASIS API (free, no account) but only ~the last 39 months are retained (about Nov 2023 onward).
+lmp_source = "s3"
+oasis_fallback = true        # days missing from the S3 archive (e.g. 2025-04-03..05) are fetched from OASIS
+keep_raw = true              # keep downloaded zips after parsing (re-parsing is cheaper than re-downloading)
+oasis_min_interval_s = 5.0   # minimum seconds between OASIS requests (CAISO rate limit convention)
+request_timeout_s = 300      # per-request timeout
+max_attempts = 6             # retries per request (randomized exponential backoff)
+backoff_multiplier_s = 5.0
+backoff_max_s = 300.0
+max_unit_attempts = 8        # a unit that fails this many runs in a row is marked failed_permanent
+circuit_breaker_failures = 5 # consecutive failed units before pausing (server outage protection)
+circuit_breaker_pause_s = 600
+circuit_breaker_pause_max_s = 3600
+
+[window]
+# The collector only starts new work inside this daily window and stops cleanly before it ends.
+enabled = true
+timezone = "America/New_York"
+start = "08:00"
+end = "18:00"
+stop_margin_minutes = 10
+
+[aws]
+bucket = "caiso-oasis-s3-prod-groupzips"
+region = "us-west-1"
+profile = ""                 # optional named profile from ~/.aws/credentials ("" = default credential chain)
+search_url = "https://oasis-bulk.caiso.com/prod/search"
+s3_prefix = "DAM_LMP"
+
+[nodes]
+# Which nodes become columns in the wide output:
+#   "caiso_ba_plus_aggregates" -> CAISO balancing-area Pnodes (CAISO DLAP load factors or CAISO TAC regions)
+#                                 plus the trading hubs and DLAPs listed below  (default)
+#   "caiso_ba"                 -> CAISO balancing-area Pnodes only
+#   "all"                      -> every node that appears in the Day-Ahead files (~17k in 2025; includes external/WEIM)
+#   "list"                     -> exactly the node IDs in include_list
+scope = "caiso_ba_plus_aggregates"
+include_list = []
+exclude = []
+caiso_tac_regions = ["TAC_NORTH", "TAC_ECNTR", "TAC_SOUTH", "TAC_NCNTR"]
+trading_hubs = ["TH_NP15_GEN-APND", "TH_SP15_GEN-APND", "TH_ZP26_GEN-APND"]
+# DLAP -> CAISO TAC load area (OASIS SLD_FCST TAC_AREA_NAME). Only these DLAPs count as CAISO load.
+dlap_to_load_area = { "DLAP_PGAE-APND" = "PGE-TAC", "DLAP_SCE-APND" = "SCE-TAC", "DLAP_SDGE-APND" = "SDGE-TAC", "DLAP_VEA-APND" = "VEA-TAC" }
+pricemap_url = "https://wwwmobile.caiso.com/Web.Service.Chart/api/v3/ChartService/PriceContourMap1"
+
+[load]
+# How each node's load columns are filled (no public per-node load exists; all methods derive from TAC-area load):
+#   "area_repeated" -> load nodes and DLAPs get their TAC area's full hourly load            (default)
+#   "ldf_share"     -> load nodes get area load x their CAISO load distribution factor (DLAPs get full area load)
+# Generator nodes and trading hubs have no load area, so their load columns are empty under both methods.
+method = "area_repeated"
+# TAC areas kept from SLD_FCST (exact names; note "PGE" without -TAC is Portland General Electric, not PG&E)
+areas = ["CA ISO-TAC", "PGE-TAC", "SCE-TAC", "SDGE-TAC", "VEA-TAC", "MWD-TAC"]
+
+[output]
+formats = ["parquet"]        # add "csv" to also write CSV copies of the wide files
+float_dtype = "float32"      # wide-file number type ("float32" or "float64"); long data keeps float64
+compression = "zstd"
+# Price fields written per node in the wide files. Uncomment parts to include them.
+price_fields = [
+    "lmp",
+    # "energy",
+    # "congestion",
+    # "loss",
+    # "ghg",
+]
+# Load fields written per node in the wide files.
+load_fields = ["load_actual", "load_da_forecast"]
+
+[resources]
+max_threads = 0              # 0 = use SLURM_CPUS_PER_TASK (or CPUs available to this process)
+memory_limit_fraction = 0.80 # stop cleanly (to be resubmitted) if RSS exceeds this share of the SLURM memory limit
+memory_limit_mb = 0          # used when not running under SLURM (0 = no limit)
+
+[logging]
+level = "INFO"
+rotate_max_mb = 50
+rotate_backups = 10

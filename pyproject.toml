@@ -1,0 +1,36 @@
+[project]
+name = "caiso-lmp"
+version = "0.1.0"
+description = "Resumable collector for CAISO Day-Ahead hourly LMPs and TAC-area load, built for SLURM clusters"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=1.26",
+    "polars>=1.20",
+    "pyarrow>=17",
+    "pydantic>=2.6",
+    "psutil>=5.9",
+    "requests>=2.31",
+    "tenacity>=8.2",
+]
+
+[project.optional-dependencies]
+# Needed only to download from CAISO's requester-pays S3 bulk archive.
+aws = ["boto3>=1.34"]
+
+[project.scripts]
+caiso-lmp = "caiso_lmp.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/caiso_lmp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

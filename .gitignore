@@ -1,0 +1,43 @@
+# Allowlist: ignore everything, then re-include only what belongs in the repo.
+# Rules are read top to bottom and the last match wins. A folder must be
+# re-included (e.g. !/src/) before files inside it can be (e.g. !/src/**).
+# Anything not listed here (data/, logs/, sample_output/, .venv/, ...) stays ignored.
+*
+
+# Root files
+!/.gitignore
+!/.python-version
+!/README.md
+!/pyproject.toml
+!/uv.lock
+
+# Code, config, cluster scripts and tests
+!/config/
+!/config/**
+!/scripts/
+!/scripts/**
+!/slurm/
+!/slurm/**
+!/src/
+!/src/**
+!/tests/
+!/tests/**
+
+# Research behind the design
+!/reports/
+!/reports/**
+!/research_notes/
+!/research_notes/**
+
+# docs/
+!/docs/
+!/docs/documentation.md
+
+# Re-ignore generated files and secrets even inside allowed folders
+__pycache__/
+*.py[oc]
+*.egg-info/
+.DS_Store
+.env
+*.pem
+.aws/
